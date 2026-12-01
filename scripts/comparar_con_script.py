@@ -214,7 +214,7 @@ WEB_A_SCRIPT_SUBTIPO = {
 CTX_BASE = {
     "subtipo": "verbal", "cuantia": 0, "indeterminada": False,
     "numSalidasMedio": 0, "numSalidasDia": 0, "numSalidasExtranjero": 0, "gastosExtras": 0,
-    "numClientes": 1, "plurVencedores": 1, "plurContrarios": 1,
+    "numClientes": 1, "plurVencedores": 1, "plurContrarios": 1, "partesContrarias": 1,
     "recRev": 0, "recRepo": 0, "recQueja": 0, "recConCuantia": 0, "recCuantiaImporte": 0,
     "aplicarIPC": False, "ipcManual": 32.97, "aplicarRedondeo": False,
     "desOposicion": False, "reclRentas": False, "enerv": False, "desOrdinario": False,
@@ -254,7 +254,7 @@ def a_script(c):
         cautelar=(c["cautelarTramite"] if c["medidaCautelar"] else None),
         cautelar_caucion=float(c["cautelarCuantia"]), cautelar_indet=(c["cautelarModo"] == "indet"),
         sentencia=float(c["sentenciaCuantia"]),
-        vencedores=c["plurVencedores"], contrarios=c["plurContrarios"], clientes=c["numClientes"],
+        vencedores=c["plurVencedores"], contrarios=c["plurContrarios"], partes_contrarias=c["partesContrarias"], clientes=c["numClientes"],
         titulos_clientes=c["coincidenciaTitulos"], clientes_distintos=c["numClientesDistintos"],
         cuantia_discutida=float(c["cuantiaDiscutida"] or 0),
         allanamiento=(c["finalizacion"] == "allanamiento"), parte=c["allanParte"], momento=c["allanMomento"],
@@ -316,12 +316,12 @@ def casos_generales():
                 caso(**base)
                 caso(**base, aplicarIPC=True, aplicarRedondeo=True)
                 caso(**base, legislacionEspecial=True, noMaterializa=(cu > 50000))
-                caso(**base, plurVencedores=3, plurContrarios=2, numClientes=2, aplicarIPC=True, aplicarRedondeo=True)
+                caso(**base, plurVencedores=3, plurContrarios=2, partesContrarias=3, numClientes=2, aplicarIPC=True, aplicarRedondeo=True)
                 caso(**base, gastosExtras=437.5, numSalidasMedio=1, numSalidasDia=1, numSalidasExtranjero=2, aplicarIPC=True)
                 # 17-11-2026 · con contrario: con y sin redondeo, con pluralidades y suplidos
                 caso(**base, costasContrario=True, aplicarIPC=True, aplicarRedondeo=True)
                 caso(**base, costasContrario=True, aplicarIPC=True, aplicarRedondeo=False, gastosExtras=100)
-                caso(**base, costasContrario=True, plurVencedores=3, plurContrarios=2, numClientes=2, aplicarIPC=True, aplicarRedondeo=True)
+                caso(**base, costasContrario=True, plurVencedores=3, plurContrarios=2, partesContrarias=3, numClientes=2, aplicarIPC=True, aplicarRedondeo=True)
     # 31/10/2026 (D1, D2, D4, D5, céntimo): más casos en rejilla
     for cu in (3000, 30000, 60000):
         for n_cli in (2, 3, 4):
@@ -389,7 +389,7 @@ def casos_generales():
                  indeterminada=rnd.random() < 0.12, aplicarIPC=rnd.random() < 0.7, ipcManual=rnd.choice([32.97, 30.17, 0, 35.5]),
                  aplicarRedondeo=rnd.random() < 0.6, numSalidasMedio=rnd.randint(0, 2), numSalidasDia=rnd.randint(0, 1),
                  numSalidasExtranjero=rnd.randint(0, 1), gastosExtras=rnd.choice([0, 0, 125.4, 900]),
-                 numClientes=rnd.randint(1, 4), plurVencedores=rnd.randint(1, 6), plurContrarios=rnd.randint(1, 6),
+                 numClientes=rnd.randint(1, 4), plurVencedores=rnd.randint(1, 6), plurContrarios=rnd.randint(1, 6), partesContrarias=rnd.randint(1, 6),
                  recRev=rnd.randint(0, 1), recRepo=rnd.randint(0, 1), recConCuantia=rnd.randint(0, 2), recCuantiaImporte=rnd.randint(0, 40000),
                  desOposicion=rnd.random() < 0.5, reclRentas=rnd.random() < 0.5, enerv=rnd.random() < 0.3, desOrdinario=rnd.random() < 0.2,
                  ejPre=rnd.random() < 0.8, ejOpo=rnd.random() < 0.4, ejEmb=rnd.random() < 0.5, ejSub=rnd.random() < 0.4,
@@ -487,7 +487,7 @@ def casos_catalogo():
                     caso(**base, indeterminada=True)
                     caso(**base, aplicarIPC=True, aplicarRedondeo=True, sesionesExtra=2, finalizacion="transaccion")
                     caso(**base, legislacionEspecial=True, noMaterializa=True, numClientes=3, plurVencedores=2,
-                         plurContrarios=3, numSalidasMedio=1, gastosExtras=55.5)
+                         plurContrarios=3, partesContrarias=2, numSalidasMedio=1, gastosExtras=55.5)
                     if cauce:
                         caso(**base, faseAleg=True, faseAP=(cauce == "ordinario"), faseVista=False)
                         caso(**base, finalizacion="allanamiento", allanParte="demandado", allanMomento="tras_contestacion")
@@ -562,14 +562,20 @@ CASOS_TEXTO = [
      dict(subtipo="ordinario", cuantia=30000, plurVencedores=3), "totalCliente", ESC[30000]),
     ("H7 dos contrarios: +10 % en costas (DG 2.ª F)",
      dict(subtipo="ordinario", cuantia=30000, plurContrarios=2), "totalCostas", ESC[30000] * 1.10),
-    ("H7 dos contrarios: +10 % también en la minuta (criterio del despacho 01-12-2026)",
-     dict(subtipo="ordinario", cuantia=30000, plurContrarios=2), "totalCliente", ESC[30000] * 1.10),
-    ("H7 seis contrarios: minuta con tope +40 % (01-12-2026)",
-     dict(subtipo="ordinario", cuantia=30000, plurContrarios=6), "totalCliente", ESC[30000] * 1.40),
-    ("H7 dos contrarios y tres clientes idénticos: +10 % y luego /3 (01-12-2026)",
-     dict(subtipo="ordinario", cuantia=30000, plurContrarios=2, numClientes=3), "totalCliente", ESC[30000] * 1.10 / 3),
-    ("H7 tres contrarios y tres vencedores: la minuta solo lleva los contrarios (+20 %)",
-     dict(subtipo="ordinario", cuantia=30000, plurContrarios=3, plurVencedores=3), "totalCliente", ESC[30000] * 1.20),
+    ("H7 dos LETRADOS contrarios: la minuta no cambia (solo costas, DG 2.ª F)",
+     dict(subtipo="ordinario", cuantia=30000, plurContrarios=2), "totalCliente", ESC[30000]),
+    ("H7 dos PARTES contrarias: +10 % en la minuta (criterio del despacho 01-12-2026)",
+     dict(subtipo="ordinario", cuantia=30000, partesContrarias=2), "totalCliente", ESC[30000] * 1.10),
+    ("H7 dos PARTES contrarias: la tasación de costas no cambia",
+     dict(subtipo="ordinario", cuantia=30000, partesContrarias=2), "totalCostas", ESC[30000]),
+    ("H7 seis PARTES contrarias: minuta con tope +40 %",
+     dict(subtipo="ordinario", cuantia=30000, partesContrarias=6), "totalCliente", ESC[30000] * 1.40),
+    ("H7 dos partes contrarias y tres clientes idénticos: +10 % y luego /3",
+     dict(subtipo="ordinario", cuantia=30000, partesContrarias=2, numClientes=3), "totalCliente", ESC[30000] * 1.10 / 3),
+    ("H7 tres partes, dos letrados contrarios y tres vencedores: minuta +20 %, costas solo con letrados y vencedores",
+     dict(subtipo="ordinario", cuantia=30000, partesContrarias=3, plurContrarios=2, plurVencedores=3), "totalCliente", ESC[30000] * 1.20),
+    ("H7 tres partes, dos letrados contrarios y tres vencedores: costas +40 % /3 y +10 %",
+     dict(subtipo="ordinario", cuantia=30000, partesContrarias=3, plurContrarios=2, plurVencedores=3), "totalCostas", ESC[30000] * 1.40 / 3 * 1.10),
     ("H8 suplidos 400 € sin IPC ni IVA (DG 2.ª A)",
      dict(subtipo="verbal", cuantia=5000, gastosExtras=400, aplicarIPC=True, ipcManual=32.97), "conIvaCliente", ESC[5000] * 1.3297 * 1.21 + 400),
     ("H8 dos días en el extranjero: 600 €/día (DG 2.ª A)",
