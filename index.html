@@ -632,7 +632,8 @@ body{font-family:var(--sans);background:var(--ink-50);color:var(--ink-900);font-
                 <div class="row3">
                   <div class="fld"><label for="plurVencedores">Letrados vencedores</label><input id="plurVencedores" type="number" min="1" step="1" placeholder="1"><div class="glosa">Solo tasación de costas (DG 2.ª F): +20&nbsp;% por cada uno y se divide</div></div>
                   <div class="fld"><label for="plurContrarios">Letrados contrarios</label><input id="plurContrarios" type="number" min="1" step="1" placeholder="1"><div class="glosa">Solo tasación de costas (DG 2.ª F): +10&nbsp;% por cada letrado contrario condenado a partir del segundo, máx. 40&nbsp;%</div></div>
-                  <div class="fld"><label for="partesContrarias">Partes contrarias</label><input id="partesContrarias" type="number" min="1" step="1" placeholder="1"><div class="glosa">Solo minuta o presupuesto (criterio del despacho): +10&nbsp;% por cada parte a partir de la segunda, máx. 40&nbsp;%. No es la DG 2.ª F: varias partes pueden tener un mismo letrado</div></div>
+                  <div class="fld"><label for="partesContrarias">Partes contrarias</label><input id="partesContrarias" type="number" min="1" step="1" placeholder="1"><div class="glosa">Solo minuta o presupuesto (criterio del despacho): +10&nbsp;% por cada parte a partir de la segunda, máx. 40&nbsp;%. No es la DG 2.ª F: varias partes pueden tener un mismo letrado. Los titulares de un mismo inmueble cuentan como una sola</div></div>
+                  <div class="fld"><label for="cotitularesOpuestos">Cotitulares opuestos</label><input id="cotitularesOpuestos" type="number" min="0" step="1" placeholder="0"><div class="glosa">Solo minuta o presupuesto (comunidades): cotitulares de un mismo inmueble que se oponen con letrado distinto del primero, sin contar al primero. +10&nbsp;% cada uno; comparte con las partes el máx. del 40&nbsp;%</div></div>
                   <div class="fld"><label for="numClientes">Nº de clientes</label><input id="numClientes" type="number" min="1" step="1" placeholder="1"><div class="glosa">Solo minuta al cliente (DG 2.ª G): se divide entre ellos; +20&nbsp;% por cada uno solo si sus títulos son distintos</div></div>
                 </div>
                 <div class="subopt col hidden" id="clientesTitulosOpt">
@@ -1397,9 +1398,14 @@ var CATALOGO = [{"id":"a1","art":"Art. 1","cap":"Arbitraje","titulo":"Arbitraje 
      incrementan la minuta/presupuesto, con la misma escala que la DG 2.ª F: +10 % por cada una sin contar la primera, tope +40 %.
      Criterio del despacho, campo propio (ctx.partesContrarias). Los LETRADOS contrarios (ctx.plurContrarios) siguen solo en costas.
      Se aplica a la minuta entera ANTES de repartir entre varios clientes (DG 2.ª G). */
-  function pluralidadContrariosCliente(total, partes){
-    var c=Math.max(1, partes||1), det=[];
-    if(c>1){ var inc=Math.min(0.10*(c-1),0.40); det.push('Pluralidad de partes contrarias (criterio del despacho, solo minuta) +'+Math.round(inc*100)+' %'); return {total:total*(1+inc), detalle:det}; }
+  /* 01-12-2026 (Adolfo, hojas de encargo de comunidades, apartado F): «partes» cuenta INMUEBLES distintos (los titulares de un mismo
+     inmueble son una sola parte, también en reclamaciones de gastos comunitarios) y «opuestos» (ctx.cotitularesOpuestos) los
+     cotitulares de un mismo inmueble que se oponen con dirección letrada distinta, ya SIN contar al primero. Se suman y comparten
+     un único tope del +40 %: adicionales = (partes − 1) + opuestos. */
+  function pluralidadContrariosCliente(total, partes, opuestos){
+    var c=Math.max(1, partes||1), o=Math.max(0, opuestos||0), det=[];
+    var ad=(c-1)+o;
+    if(ad>0){ var inc=Math.min(0.10*ad,0.40); det.push('Pluralidad de partes contrarias (criterio del despacho, solo minuta) +'+Math.round(inc*100)+' %'); return {total:total*(1+inc), detalle:det}; }
     return {total:total, detalle:det};
   }
   /* DG 2.ª G: «sólo serán de aplicación con cargo a los clientes propios». El «20 % por cada
@@ -1579,7 +1585,7 @@ var CATALOGO = [{"id":"a1","art":"Art. 1","cap":"Arbitraje","titulo":"Arbitraje 
     var N=nucleoHonorarios(ctx, ctx.cuantia);
     var sentAplica=isDecl2 && !ctx.indeterminada && (ctx.sentenciaCuantia||0)>0 && ctx.sentenciaCuantia<(ctx.cuantia||0);
     var NC=sentAplica ? nucleoHonorarios(ctx, ctx.sentenciaCuantia) : N;
-    var pcon=pluralidadContrariosCliente(N.total, ctx.partesContrarias);
+    var pcon=pluralidadContrariosCliente(N.total, ctx.partesContrarias, ctx.cotitularesOpuestos);
     var pc=pluralidadCliente(pcon.total, ctx.numClientes, ctx.coincidenciaTitulos, ctx.numClientesDistintos);
     pc.detalle=pcon.detalle.concat(pc.detalle);
     var pk=pluralidadCostas(NC.total, ctx.plurVencedores, ctx.plurContrarios);
@@ -1981,7 +1987,7 @@ var CATALOGO = [{"id":"a1","art":"Art. 1","cap":"Arbitraje","titulo":"Arbitraje 
       numSalidasMedio:ent('numSalidasMedio',0), numSalidasDia:ent('numSalidasDia',0), numSalidasExtranjero:ent('numSalidasExtranjero',0), gastosExtras:num('gastosExtras'),
       numClientes:ent('numClientes',1), coincidenciaTitulos:(q('coincidenciaTitulos')&&q('coincidenciaTitulos').value)||'identicos', numClientesDistintos:ent('numClientesDistintos',1),
       cuantiaDiscutida:num('cuantiaDiscutida'),
-      plurVencedores:ent('plurVencedores',1), plurContrarios:ent('plurContrarios',1), partesContrarias:ent('partesContrarias',1),
+      plurVencedores:ent('plurVencedores',1), plurContrarios:ent('plurContrarios',1), partesContrarias:ent('partesContrarias',1), cotitularesOpuestos:ent('cotitularesOpuestos',0),
       recRev:ent('recRev',0), recRepo:ent('recRepo',0), recQueja:ent('recQueja',0),
       aplicarIPC:chk('aplicarIPC'), ipcManual:parseFloat((ipcRaw+'').replace(',','.')), aplicarRedondeo:chk('aplicarRedondeo'),
       costasContrario:chk('costasConContrario'),   /* 17-11-2026: tasación con contrario */
@@ -2012,7 +2018,7 @@ var CATALOGO = [{"id":"a1","art":"Art. 1","cap":"Arbitraje","titulo":"Arbitraje 
     var el=q('genSummary'); if(!el) return;
     var t=[];
     if((ctx.numSalidasMedio||0)+(ctx.numSalidasDia||0)+(ctx.numSalidasExtranjero||0)+(ctx.gastosExtras||0)>0) t.push('Salidas y suplidos');
-    if((ctx.numClientes>1)||(ctx.plurVencedores>1)||(ctx.plurContrarios>1)||(ctx.partesContrarias>1)) t.push('Pluralidad');
+    if((ctx.numClientes>1)||(ctx.plurVencedores>1)||(ctx.plurContrarios>1)||(ctx.partesContrarias>1)||(ctx.cotitularesOpuestos>0)) t.push('Pluralidad');
     if(ctx.noMaterializa) t.push('−50 %');
     if(ctx.legislacionEspecial) t.push('+50 %');
     if((ctx.recRev||0)+(ctx.recRepo||0)+(ctx.recQueja||0)+(ctx.recConCuantia||0)>0) t.push('Recursos');
