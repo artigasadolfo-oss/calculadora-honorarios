@@ -631,7 +631,7 @@ body{font-family:var(--sans);background:var(--ink-50);color:var(--ink-900);font-
                 <div class="sublabel">Pluralidad de partes</div>
                 <div class="row3">
                   <div class="fld"><label for="plurVencedores">Letrados vencedores</label><input id="plurVencedores" type="number" min="1" step="1" placeholder="1"><div class="glosa">Solo tasación de costas (DG 2.ª F): +20&nbsp;% por cada uno y se divide</div></div>
-                  <div class="fld"><label for="plurContrarios">Partes contrarias</label><input id="plurContrarios" type="number" min="1" step="1" placeholder="1"><div class="glosa">Solo tasación de costas (DG 2.ª F): +10&nbsp;% por cada uno</div></div>
+                  <div class="fld"><label for="plurContrarios">Partes contrarias</label><input id="plurContrarios" type="number" min="1" step="1" placeholder="1"><div class="glosa">Minuta y costas (DG 2.ª F): +10&nbsp;% por cada una a partir de la segunda, máx. 40&nbsp;%</div></div>
                   <div class="fld"><label for="numClientes">Nº de clientes</label><input id="numClientes" type="number" min="1" step="1" placeholder="1"><div class="glosa">Solo minuta al cliente (DG 2.ª G): se divide entre ellos; +20&nbsp;% por cada uno solo si sus títulos son distintos</div></div>
                 </div>
                 <div class="subopt col hidden" id="clientesTitulosOpt">
@@ -1212,7 +1212,8 @@ Honorarios de primera instancia.`
      H5  Desahucio por el cauce del ordinario: criterio de 2.000 € y fases del ordinario.
      H6  Desistimiento: el 60 % solo en el verbal (DG 2.ª D, párrafo 2.º); en el ordinario,
          lo que den las fases alcanzadas (DG 2.ª D, párrafo 1.º).
-     H7  Vencedores y contrarios (DG 2.ª F): solo tasación de costas. Varios clientes (DG 2.ª G):
+     H7  Vencedores (DG 2.ª F): solo tasación de costas. Contrarios (DG 2.ª F): costas y, desde el
+         01-12-2026 (criterio de Adolfo), también la minuta al cliente. Varios clientes (DG 2.ª G):
          solo minuta al cliente.
      H8  Suplidos: fuera del IPC, del redondeo, del tope y del IVA. Salida al extranjero, 600 €/día.
      H9  Legislación especial (DG 3.ª): en todos los procedimientos, sobre el total de honorarios del asunto.
@@ -1391,6 +1392,15 @@ var CATALOGO = [{"id":"a1","art":"Art. 1","cap":"Arbitraje","titulo":"Arbitraje 
     if(c>1){ var incC=Math.min(0.10*(c-1),0.40); res=res*(1+incC); det.push('Pluralidad de contrarios (DG 2.ª F) +'+Math.round(incC*100)+' %'); }
     return {total:res, detalle:det};
   }
+  /* 01-12-2026 (Adolfo): las partes contrarias adicionales también incrementan la minuta al cliente,
+     con la misma escala que en costas (DG 2.ª F): +10 % por cada una sin contar la primera, tope +40 %.
+     Criterio del despacho: el texto del ICALI lo prevé literalmente solo para la condena en costas.
+     Se aplica a la minuta entera ANTES de repartir entre varios clientes (DG 2.ª G). */
+  function pluralidadContrariosCliente(total, contrarios){
+    var c=Math.max(1, contrarios||1), det=[];
+    if(c>1){ var inc=Math.min(0.10*(c-1),0.40); det.push('Pluralidad de contrarios (DG 2.ª F, criterio del despacho en la minuta) +'+Math.round(inc*100)+' %'); return {total:total*(1+inc), detalle:det}; }
+    return {total:total, detalle:det};
+  }
   /* DG 2.ª G: «sólo serán de aplicación con cargo a los clientes propios». El «20 % por cada
      uno» se aplica por cada cliente sin contar el primero (lectura del despacho).
      Coincidencia de títulos o causas de pedir (texto del PDF, DG 2.ª G):
@@ -1568,7 +1578,9 @@ var CATALOGO = [{"id":"a1","art":"Art. 1","cap":"Arbitraje","titulo":"Arbitraje 
     var N=nucleoHonorarios(ctx, ctx.cuantia);
     var sentAplica=isDecl2 && !ctx.indeterminada && (ctx.sentenciaCuantia||0)>0 && ctx.sentenciaCuantia<(ctx.cuantia||0);
     var NC=sentAplica ? nucleoHonorarios(ctx, ctx.sentenciaCuantia) : N;
-    var pc=pluralidadCliente(N.total, ctx.numClientes, ctx.coincidenciaTitulos, ctx.numClientesDistintos);
+    var pcon=pluralidadContrariosCliente(N.total, ctx.plurContrarios);
+    var pc=pluralidadCliente(pcon.total, ctx.numClientes, ctx.coincidenciaTitulos, ctx.numClientesDistintos);
+    pc.detalle=pcon.detalle.concat(pc.detalle);
     var pk=pluralidadCostas(NC.total, ctx.plurVencedores, ctx.plurContrarios);
     var salidas=Math.max(0, ctx.numSalidasMedio||0)*SALIDA.MEDIO + Math.max(0, ctx.numSalidasDia||0)*SALIDA.DIA + Math.max(0, ctx.numSalidasExtranjero||0)*SALIDA.EXTRANJERO;
     var totalCliente=pc.total+salidas, totalCostas=pk.total+salidas;
@@ -2121,8 +2133,8 @@ var CATALOGO = [{"id":"a1","art":"Art. 1","cap":"Arbitraje","titulo":"Arbitraje 
     } else {
       N.detalle.forEach(function(d){ L.push(d); });
       if(R.sentAplica) L.push('Costas frente al condenado sobre la cuantía de la sentencia ('+eur(ctx.sentenciaCuantia)+', arts. 13 y 15.B): '+eur(R.nucleoCostas.total));
-      R.pluralCliente.forEach(function(d){ L.push(d+' (solo minuta al cliente)'); });
-      R.pluralCostas.forEach(function(d){ L.push(d+' (solo tasación de costas)'); });
+      R.pluralCliente.forEach(function(d){ L.push(d+' (minuta al cliente)'); });
+      R.pluralCostas.forEach(function(d){ L.push(d+' (tasación de costas)'); });
       if(R.salidas>0) L.push('Salidas (DG 2.ª A): '+eur(R.salidas));
       L.push('');
       L.push('Base baremo (criterio ICALI): '+eur(R.totalCliente));
